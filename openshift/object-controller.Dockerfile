@@ -4,13 +4,14 @@ ARG SOURCE_GIT_COMMIT
 ENV GIT_COMMIT=${SOURCE_GIT_COMMIT}
 WORKDIR /build
 COPY . .
+RUN openshift/helm/assemble-chart.sh /tmp/olmv1
 RUN make go-build-local
 
 FROM registry.ci.openshift.org/ocp/5.0:base-rhel9
 USER 1001
 COPY --from=builder /build/bin/object-controller /object-controller
 COPY openshift/object-controller/cp-manifests /cp-manifests
-COPY helm/olmv1 /openshift/helm/olmv1
+COPY --from=builder /tmp/olmv1 /openshift/helm/olmv1
 COPY openshift/helm/experimental.yaml /openshift/helm
 COPY openshift/helm/object-controller.yaml /openshift/helm/openshift.yaml
 

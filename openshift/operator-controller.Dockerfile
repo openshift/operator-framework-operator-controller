@@ -4,6 +4,7 @@ ARG SOURCE_GIT_COMMIT
 ENV GIT_COMMIT=${SOURCE_GIT_COMMIT}
 WORKDIR /build
 COPY . .
+RUN openshift/helm/assemble-chart.sh /tmp/olmv1
 RUN make -f openshift/Makefile go-build-local && \
     # Build the OLMv1 Test Extension binary.
     # This is used by openshift/origin to allow us to register the OLMv1 test extension
@@ -22,7 +23,7 @@ COPY --from=builder /build/bin/operator-controller /operator-controller
 COPY --from=builder /build/bin/object-controller /object-controller
 COPY --from=builder /tmp/build/olmv1-tests-ext.gz /usr/bin/olmv1-tests-ext.gz
 COPY openshift/operator-controller/cp-manifests /cp-manifests
-COPY helm/olmv1 /openshift/helm/olmv1
+COPY --from=builder /tmp/olmv1 /openshift/helm/olmv1
 COPY openshift/helm/experimental.yaml /openshift/helm
 COPY openshift/helm/operator-controller.yaml /openshift/helm/openshift.yaml
 
