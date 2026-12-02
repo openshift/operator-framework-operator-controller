@@ -13,9 +13,15 @@ import (
 
 	g "github.com/onsi/ginkgo/v2"
 	o "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/wait"
 	e2e "k8s.io/kubernetes/test/e2e/framework"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	olmv1 "github.com/operator-framework/operator-controller/api/v1"
+
+	"github.com/openshift/operator-framework-operator-controller/openshift/tests-extension/pkg/env"
 	exutil "github.com/openshift/operator-framework-operator-controller/openshift/tests-extension/test/qe/util"
 	"github.com/openshift/operator-framework-operator-controller/openshift/tests-extension/test/qe/util/architecture"
 	olmv1util "github.com/openshift/operator-framework-operator-controller/openshift/tests-extension/test/qe/util/olmv1util"
@@ -36,6 +42,20 @@ const (
 done
 exit 42`
 )
+
+func checkMissingPackageStatus(conditions []metav1.Condition, packageName string) error {
+	expectedMessage := fmt.Sprintf("package %q not found in any eligible catalog", packageName)
+	progressing := meta.FindStatusCondition(conditions, olmv1.ClusterExtensionTypeProgressing)
+	if progressing == nil || progressing.Status != metav1.ConditionTrue ||
+		progressing.Reason != olmv1.ClusterExtensionReasonRetrying || progressing.Message != expectedMessage {
+		return fmt.Errorf("expected Progressing=True/Retrying with message %q, got %+v", expectedMessage, progressing)
+	}
+	installed := meta.FindStatusCondition(conditions, olmv1.ClusterExtensionTypeInstalled)
+	if installed == nil || installed.Status != metav1.ConditionFalse {
+		return fmt.Errorf("expected Installed=False, got %+v", installed)
+	}
+	return nil
+}
 
 type authfileCommandRunner func(context.Context, ...string) ([]byte, []byte, int, error)
 
@@ -1453,7 +1473,7 @@ var _ = g.Describe("[sig-olmv1][Jira:OLM] clusterextension", g.Label("NonHyperSh
 
 	})
 
-	g.It("PolarionID:75501-[OTP][Skipped:Disconnected]the updates of various status fields is orthogonal", func() {
+	g.It("PolarionID:75501-[OTP][Skipped:Disconnected]the updates of various status fields is orthogonal", func(ctx g.SpecContext) {
 		var (
 			caseID                   = "75501"
 			labelValue               = caseID
@@ -1548,20 +1568,16 @@ var _ = g.Describe("[sig-olmv1][Jira:OLM] clusterextension", g.Label("NonHyperSh
 
 		g.By("Test ResolutionFailed, no package")
 		clusterextension.PackageName = "nginxfake"
-		_ = clusterextension.CreateWithoutCheck(oc)
-		errWait = wait.PollUntilContextTimeout(context.TODO(), 3*time.Second, 30*time.Second, false, func(ctx context.Context) (bool, error) {
-			resolvedReason, _ := olmv1util.GetNoEmpty(oc, "clusterextension", clusterextension.Name, "-o", `jsonpath={.status.conditions[?(@.type=="Progressing")].reason}`)
-			resolvedMessage, _ := olmv1util.GetNoEmpty(oc, "clusterextension", clusterextension.Name, "-o", `jsonpath={.status.conditions[?(@.type=="Progressing")].message}`)
-			if !strings.Contains(resolvedReason, "Retrying") || !strings.Contains(resolvedMessage, "no bundles found for package") {
-				return false, nil
+		o.Expect(clusterextension.CreateWithoutCheck(oc)).To(o.Succeed())
+		statusCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		o.Eventually(func(ctx context.Context) error {
+			var extension olmv1.ClusterExtension
+			if err := env.Get().K8sClient.Get(ctx, client.ObjectKey{Name: clusterextension.Name}, &extension); err != nil {
+				return fmt.Errorf("get ClusterExtension %q: %w", clusterextension.Name, err)
 			}
-			return true, nil
-		})
-		if errWait != nil {
-			_, _ = olmv1util.GetNoEmpty(oc, "clusterextension", clusterextension.Name, "-o=jsonpath-as-json={.status}")
-			exutil.AssertWaitPollNoErr(errWait, "clusterextension status is not correct")
-		}
-
+			return checkMissingPackageStatus(extension.Status.Conditions, clusterextension.PackageName)
+		}).WithContext(statusCtx).WithPolling(3 * time.Second).Should(o.Succeed())
 	})
 
 	g.It("PolarionID:76685-[OTP][Skipped:Disconnected]olm v1 supports selecting catalogs [Serial]", func() {
