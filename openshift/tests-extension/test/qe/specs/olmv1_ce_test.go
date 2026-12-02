@@ -54,6 +54,19 @@ func TestCheckMissingPackageStatus(t *testing.T) {
 			wantError: true,
 		},
 		{
+			name: "package absence message has trailing text",
+			conditions: []metav1.Condition{
+				{
+					Type:    olmv1.ClusterExtensionTypeProgressing,
+					Status:  metav1.ConditionTrue,
+					Reason:  olmv1.ClusterExtensionReasonRetrying,
+					Message: missingPackage + "; retry scheduled",
+				},
+				{Type: olmv1.ClusterExtensionTypeInstalled, Status: metav1.ConditionFalse},
+			},
+			wantError: true,
+		},
+		{
 			name: "unexpected installation",
 			conditions: []metav1.Condition{
 				{
@@ -88,6 +101,13 @@ func TestCheckMissingPackageStatus(t *testing.T) {
 					Reason:  olmv1.ClusterExtensionReasonBlocked,
 					Message: missingPackage,
 				},
+				{Type: olmv1.ClusterExtensionTypeInstalled, Status: metav1.ConditionFalse},
+			},
+			wantError: true,
+		},
+		{
+			name: "Progressing condition absent",
+			conditions: []metav1.Condition{
 				{Type: olmv1.ClusterExtensionTypeInstalled, Status: metav1.ConditionFalse},
 			},
 			wantError: true,
