@@ -9,6 +9,61 @@ options:
     deployment:
       image: ${OPERATOR_CONTROLLER_IMAGE}
       replicas: 1
+      extraEnv:
+        - name: SSL_CERT_DIR
+          value: /var/ca-certs
+      externalTLS:
+        extraArguments:
+          - --tls-cert=/var/certs/tls.crt
+          - --tls-key=/var/certs/tls.key
+          - --catalogd-cas-dir=/var/ca-certs
+          - --v=${LOG_VERBOSITY}
+          - --global-pull-secret=openshift-config/pull-secret
+        volumeMounts:
+          - mountPath: /var/certs
+            name: operator-controller-certs
+          - mountPath: /var/ca-certs
+            name: ca-certs
+            readOnly: true
+          - mountPath: /etc/containers
+            name: etc-containers
+            readOnly: true
+          - mountPath: /etc/docker
+            name: etc-docker
+            readOnly: true
+        volumes:
+          - name: operator-controller-certs
+            secret:
+              items:
+                - key: tls.crt
+                  path: tls.crt
+                - key: tls.key
+                  path: tls.key
+              optional: false
+              secretName: operator-controller-cert
+          - name: ca-certs
+            projected:
+              sources:
+                - configMap:
+                    items:
+                      - key: ca-bundle.crt
+                        path: ca-bundle.crt
+                    name: operator-controller-trusted-ca-bundle
+                    optional: false
+                - configMap:
+                    items:
+                      - key: service-ca.crt
+                        path: service-ca.crt
+                    name: openshift-service-ca.crt
+                    optional: false
+          - hostPath:
+              path: /etc/containers
+              type: Directory
+            name: etc-containers
+          - hostPath:
+              path: /etc/docker
+              type: Directory
+            name: etc-docker
       podAnnotations:
         openshift.io/required-scc: privileged
         target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
@@ -26,9 +81,12 @@ options:
     # separate object-controller image.
     deployment:
       image: ${OPERATOR_CONTROLLER_IMAGE}
+      logVerbosity: "${LOG_VERBOSITY}"
       podAnnotations:
         openshift.io/required-scc: privileged
         target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
+    metricsTLS:
+      enabled: true
     service:
       annotations:
         service.beta.openshift.io/serving-cert-secret-name: object-controller-cert

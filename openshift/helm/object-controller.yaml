@@ -6,9 +6,12 @@
 options:
   objectController:
     deployment:
+      logVerbosity: "${LOG_VERBOSITY}"
       podAnnotations:
         openshift.io/required-scc: privileged
         target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
+    metricsTLS:
+      enabled: true
     service:
       annotations:
         service.beta.openshift.io/serving-cert-secret-name: object-controller-cert
