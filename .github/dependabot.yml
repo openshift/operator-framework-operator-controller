@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /openshift
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+  - package-ecosystem: gomod
+    directory: /openshift/default-catalog-consistency
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+  - package-ecosystem: gomod
+    directory: /openshift/tests-extension
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+    ignore:
+      # This module is replaced by the checkout at the repository root.
+      - dependency-name: github.com/operator-framework/operator-controller
+  - package-ecosystem: gomod
+    directory: /openshift/tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
