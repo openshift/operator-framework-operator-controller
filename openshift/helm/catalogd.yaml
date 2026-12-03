@@ -9,6 +9,15 @@ options:
     deployment:
       image: ${CATALOGD_IMAGE}
       replicas: 1
+      podAnnotations:
+        openshift.io/required-scc: privileged
+        target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
+    service:
+      annotations:
+        service.beta.openshift.io/serving-cert-secret-name: catalogserver-cert
+    webhook:
+      annotations:
+        service.beta.openshift.io/inject-cabundle: "true"
     podDisruptionBudget:
       enabled: false
   objectController:
@@ -24,6 +33,12 @@ options:
 namespaces:
   olmv1:
     name: openshift-catalogd
+    annotations:
+      openshift.io/node-selector: ""
+      workload.openshift.io/allowed: management
+    labels:
+      openshift.io/cluster-monitoring: "true"
+    podSecurityProfile: privileged
 
 # Deployment values for catalogd
 deployments:
