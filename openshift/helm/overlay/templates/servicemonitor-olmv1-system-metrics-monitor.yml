@@ -1,4 +1,3 @@
-{{- if .Values.options.openshift.enabled -}}
 {{- if or .Values.options.catalogd.enabled .Values.options.operatorController.enabled -}}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
@@ -30,5 +29,4 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ include "olmv1.label.name" . }}
   serviceDiscoveryRole: EndpointSlice
-{{- end -}}
 {{- end -}}

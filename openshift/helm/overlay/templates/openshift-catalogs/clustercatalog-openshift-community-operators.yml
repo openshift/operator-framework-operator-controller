@@ -1,4 +1,4 @@
-{{- if and .Values.options.openshift.enabled .Values.options.catalogd.enabled -}}
+{{- if .Values.options.catalogd.enabled -}}
 apiVersion: olm.operatorframework.io/v1
 kind: ClusterCatalog
 metadata:

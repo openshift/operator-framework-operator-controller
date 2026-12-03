@@ -1,4 +1,3 @@
-{{- if .Values.options.openshift.enabled -}}
 {{- if or .Values.options.catalogd.enabled .Values.options.operatorController.enabled -}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -19,5 +18,4 @@ rules:
   - get
   - list
   - watch
-{{- end -}}
 {{- end -}}

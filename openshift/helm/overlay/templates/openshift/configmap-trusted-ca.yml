@@ -1,4 +1,3 @@
-{{- if .Values.options.openshift.enabled -}}
 {{- if or .Values.options.catalogd.enabled .Values.options.operatorController.enabled -}}
 apiVersion: v1
 kind: ConfigMap
@@ -11,5 +10,4 @@ metadata:
     {{- include "olmv1.labels" . | nindent 4 }}
   name: {{ include "olmv1.label.name" . -}}-trusted-ca-bundle
   namespace: {{ .Values.namespaces.olmv1.name }}
-{{- end -}}
 {{- end -}}
