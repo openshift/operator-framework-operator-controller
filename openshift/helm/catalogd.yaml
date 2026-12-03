@@ -72,6 +72,16 @@ options:
     webhook:
       annotations:
         service.beta.openshift.io/inject-cabundle: "true"
+    rbac:
+      extraRules:
+        - apiGroups:
+            - security.openshift.io
+          resources:
+            - securitycontextconstraints
+          resourceNames:
+            - privileged
+          verbs:
+            - use
     podDisruptionBudget:
       enabled: false
   objectController:
