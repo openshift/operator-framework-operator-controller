@@ -1,0 +1,58 @@
+version: 2
+updates:
+  # The root Go module receives updates through the upstream sync.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    exclude-paths:
+      - go.mod
+      - go.sum
+  - package-ecosystem: gomod
+    directory: /openshift
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+    groups:
+      k8s-dependencies:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
+  - package-ecosystem: gomod
+    directory: /openshift/default-catalog-consistency
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+    groups:
+      k8s-dependencies:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
+  - package-ecosystem: gomod
+    directory: /openshift/tests-extension
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+    ignore:
+      # This module is replaced by the checkout at the repository root.
+      - dependency-name: github.com/operator-framework/operator-controller
+    groups:
+      k8s-dependencies:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
+  - package-ecosystem: gomod
+    directory: /openshift/tools
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: 'UPSTREAM: <carry>:'
+    groups:
+      k8s-dependencies:
+        patterns:
+          - "k8s.io/*"
+          - "sigs.k8s.io/*"
