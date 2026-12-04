@@ -65,8 +65,7 @@ func LogDockerCertificates(path string, log logr.Logger) {
 // * false if no CertificateVerificationError is found
 func LogCertificateVerificationError(err error, log logr.Logger) bool {
 	for err != nil {
-		var cvErr *tls.CertificateVerificationError
-		if errors.As(err, &cvErr) {
+		if cvErr, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
 			n := 1
 			for _, cert := range cvErr.UnverifiedCertificates {
 				log.Error(err, "unverified cert", "n", n, "subject", cert.Subject, "issuer", cert.Issuer, "DNSNames", cert.DNSNames, "serial", cert.SerialNumber)
@@ -141,6 +140,12 @@ func logPem(data []byte, filename, path, action string, log logr.Logger) {
 		if block == nil {
 			log.Info("error: no block returned from pem.Decode()", "file", filename)
 			return
+		}
+		// Skip private keys and other non-certificate blocks, as
+		// x509.CertPool.AppendCertsFromPEM does.
+		if block.Type != "CERTIFICATE" {
+			log.V(defaultLogLevel).Info("skipping non-certificate PEM block", "file", filename, "type", block.Type)
+			continue
 		}
 		crt, err := x509.ParseCertificate(block.Bytes)
 		if err != nil {
