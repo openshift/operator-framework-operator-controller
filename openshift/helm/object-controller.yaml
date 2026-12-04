@@ -4,6 +4,17 @@
 
 # List of components to include
 options:
+  objectController:
+    deployment:
+      logVerbosity: "${LOG_VERBOSITY}"
+      podAnnotations:
+        openshift.io/required-scc: privileged
+        target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
+    metricsTLS:
+      enabled: true
+    service:
+      annotations:
+        service.beta.openshift.io/serving-cert-secret-name: object-controller-cert
   operatorController:
     # enabled is intentionally left false for now as the object-controller is currently
     # piggybacking off the operator-controller for deployment:
@@ -25,6 +36,12 @@ featureSet: standard
 namespaces:
   olmv1:
     name: openshift-object-controller
+    annotations:
+      openshift.io/node-selector: ""
+      workload.openshift.io/allowed: management
+    labels:
+      openshift.io/cluster-monitoring: "true"
+    podSecurityProfile: privileged
 
 # Deployment values for object-controller
 deployments:

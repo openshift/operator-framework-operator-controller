@@ -9,6 +9,79 @@ options:
     deployment:
       image: ${CATALOGD_IMAGE}
       replicas: 1
+      extraEnv:
+        - name: SSL_CERT_DIR
+          value: /var/ca-certs
+      externalTLS:
+        extraArguments:
+          - --tls-cert=/var/certs/tls.crt
+          - --tls-key=/var/certs/tls.key
+          - --v=${LOG_VERBOSITY}
+          - --global-pull-secret=openshift-config/pull-secret
+        volumeMounts:
+          - mountPath: /var/certs
+            name: catalogserver-certs
+          - mountPath: /var/ca-certs
+            name: ca-certs
+            readOnly: true
+          - mountPath: /etc/containers
+            name: etc-containers
+            readOnly: true
+          - mountPath: /etc/docker
+            name: etc-docker
+            readOnly: true
+        volumes:
+          - name: catalogserver-certs
+            secret:
+              items:
+                - key: tls.crt
+                  path: tls.crt
+                - key: tls.key
+                  path: tls.key
+              optional: false
+              secretName: catalogserver-cert
+          - name: ca-certs
+            projected:
+              sources:
+                - configMap:
+                    items:
+                      - key: ca-bundle.crt
+                        path: ca-bundle.crt
+                    name: catalogd-trusted-ca-bundle
+                    optional: false
+                - configMap:
+                    items:
+                      - key: service-ca.crt
+                        path: service-ca.crt
+                    name: openshift-service-ca.crt
+                    optional: false
+          - hostPath:
+              path: /etc/containers
+              type: Directory
+            name: etc-containers
+          - hostPath:
+              path: /etc/docker
+              type: Directory
+            name: etc-docker
+      podAnnotations:
+        openshift.io/required-scc: privileged
+        target.workload.openshift.io/management: '{"effect": "PreferredDuringScheduling"}'
+    service:
+      annotations:
+        service.beta.openshift.io/serving-cert-secret-name: catalogserver-cert
+    webhook:
+      annotations:
+        service.beta.openshift.io/inject-cabundle: "true"
+    rbac:
+      extraRules:
+        - apiGroups:
+            - security.openshift.io
+          resources:
+            - securitycontextconstraints
+          resourceNames:
+            - privileged
+          verbs:
+            - use
     podDisruptionBudget:
       enabled: false
   objectController:
@@ -24,6 +97,12 @@ options:
 namespaces:
   olmv1:
     name: openshift-catalogd
+    annotations:
+      openshift.io/node-selector: ""
+      workload.openshift.io/allowed: management
+    labels:
+      openshift.io/cluster-monitoring: "true"
+    podSecurityProfile: privileged
 
 # Deployment values for catalogd
 deployments:
