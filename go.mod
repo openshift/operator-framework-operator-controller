@@ -318,3 +318,5 @@ replace k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.34.0
 replace k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.34.0
 
 replace golang.org/x/net => github.com/openshift-sustaining/net v0.50.0-sec.3
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.19.2-sec.1
