@@ -379,8 +379,8 @@ github.com/josharian/intern
 # github.com/json-iterator/go v1.1.12
 ## explicit; go 1.12
 github.com/json-iterator/go
-# github.com/klauspost/compress v1.16.7
-## explicit; go 1.18
+# github.com/klauspost/compress v1.16.7 => github.com/openshift-sustaining/compress v1.17.9-sec.1
+## explicit; go 1.20
 github.com/klauspost/compress
 github.com/klauspost/compress/flate
 github.com/klauspost/compress/fse
@@ -1250,3 +1250,4 @@ sigs.k8s.io/yaml
 # github.com/operator-framework/catalogd => github.com/openshift/operator-framework-catalogd v0.0.0-20231128134914-3fc5f414256c
 # github.com/operator-framework/rukpak => github.com/openshift/operator-framework-rukpak v0.0.0-20231201015106-1369884b5636
 # golang.org/x/net => github.com/openshift-sustaining/net v0.35.0-sec.3
+# github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.9-sec.1

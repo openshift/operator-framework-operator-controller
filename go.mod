@@ -161,3 +161,5 @@ replace github.com/operator-framework/catalogd => github.com/openshift/operator-
 replace github.com/operator-framework/rukpak => github.com/openshift/operator-framework-rukpak v0.0.0-20231201015106-1369884b5636
 
 replace golang.org/x/net => github.com/openshift-sustaining/net v0.35.0-sec.3
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.17.9-sec.1
