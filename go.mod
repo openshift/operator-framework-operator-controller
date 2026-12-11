@@ -248,3 +248,5 @@ replace github.com/operator-framework/catalogd => github.com/openshift/operator-
 replace google.golang.org/grpc => github.com/openshift-sustaining/grpc-go v1.71.3-sec.1
 
 replace golang.org/x/net => github.com/openshift-sustaining/net v0.35.0-sec.3
+
+replace github.com/klauspost/compress => github.com/openshift-sustaining/compress v1.18.0-sec.1
