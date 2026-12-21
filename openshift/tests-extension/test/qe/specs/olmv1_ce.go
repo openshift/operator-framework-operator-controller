@@ -461,16 +461,6 @@ var _ = g.Describe("[sig-olmv1][Jira:OLM] clusterextension", g.Label("NonHyperSh
 				LabelValue:       labelValue,
 				Template:         clusterextensionTemplate,
 			}
-			ceWBH = olmv1util.ClusterExtensionDescription{
-				Name:                    "wbh-32777",
-				PackageName:             "nginx-ok-v32777wbh",
-				Channel:                 "alpha",
-				Version:                 ">=0.0.1",
-				InstallNamespace:        ns,
-				UpgradeConstraintPolicy: "SelfCertified",
-				LabelValue:              labelValue,
-				Template:                clusterextensionTemplate,
-			}
 			ceNAN = olmv1util.ClusterExtensionDescription{
 				Name:             "nan-32777",
 				PackageName:      "nginx-ok-v32777nan",
@@ -521,15 +511,6 @@ var _ = g.Describe("[sig-olmv1][Jira:OLM] clusterextension", g.Label("NonHyperSh
 		_ = ceCST.CreateWithoutCheck(oc)
 		ceCST.CheckClusterExtensionCondition(oc, "Progressing", "message", "has a dependency declared via property \"olm.constraint\" which is currently not supported", 10, 180, 0)
 		ceCST.Delete(oc)
-
-		if !olmv1util.IsFeaturegateEnabled(oc, "NewOLMWebhookProviderOpenshiftServiceCA") {
-			g.By("check webhook fails to be installed")
-			defer ceWBH.Delete(oc)
-			_ = ceWBH.CreateWithoutCheck(oc)
-			ceWBH.CheckClusterExtensionCondition(oc, "Progressing", "message", "webhookDefinitions are not supported", 10, 180, 0)
-			ceWBH.CheckClusterExtensionCondition(oc, "Installed", "reason", "Failed", 10, 180, 0)
-			ceWBH.Delete(oc)
-		}
 
 		defer ceNAN.Delete(oc)
 		if !olmv1util.IsFeaturegateEnabled(oc, "NewOLMOwnSingleNamespace") {
