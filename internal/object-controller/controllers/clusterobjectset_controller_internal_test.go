@@ -17,6 +17,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/utils/ptr"
+	"pkg.package-operator.run/boxcutter/probing"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -526,4 +527,126 @@ func TestVerifyReferencedSecretsImmutable(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, int32(1), secretGetCount.Load(), "secret should be fetched only once despite multiple references")
 	})
+}
+
+func Test_buildProgressionProbes(t *testing.T) {
+	groupKindSelector := ocv1.ObjectSelector{
+		Type:      ocv1.SelectorTypeGroupKind,
+		GroupKind: metav1.GroupKind{Kind: "ConfigMap"},
+	}
+
+	for _, tc := range []struct {
+		name            string
+		probes          []ocv1.ProgressionProbe
+		wantProbeCount  int
+		wantConfigError bool
+	}{
+		{
+			name:           "no progression probes yields an empty, non-error set",
+			probes:         nil,
+			wantProbeCount: 0,
+		},
+		{
+			name: "a valid CEL assertion builds a probe",
+			probes: []ocv1.ProgressionProbe{{
+				Selector: groupKindSelector,
+				Assertions: []ocv1.Assertion{{
+					Type: ocv1.ProbeTypeCEL,
+					CEL:  ocv1.ProbeCELSpec{Rule: "self.metadata.name == 'foo'", Message: "name must be foo"},
+				}},
+			}},
+			wantProbeCount: 1,
+		},
+		{
+			name: "a CEL rule that fails to compile is a config error",
+			probes: []ocv1.ProgressionProbe{{
+				Selector: groupKindSelector,
+				Assertions: []ocv1.Assertion{{
+					Type: ocv1.ProbeTypeCEL,
+					CEL:  ocv1.ProbeCELSpec{Rule: "self.metadata.name ==", Message: "broken"},
+				}},
+			}},
+			wantConfigError: true,
+		},
+		{
+			name: "a non-boolean CEL rule is a config error",
+			probes: []ocv1.ProgressionProbe{{
+				Selector: groupKindSelector,
+				Assertions: []ocv1.Assertion{{
+					Type: ocv1.ProbeTypeCEL,
+					CEL:  ocv1.ProbeCELSpec{Rule: "self.metadata.name", Message: "not a bool"},
+				}},
+			}},
+			wantConfigError: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probes, err := buildProgressionProbes(tc.probes)
+
+			if tc.wantConfigError {
+				var cfgErr *configValidationError
+				require.ErrorAs(t, err, &cfgErr, "a bad probe spec must surface as a configValidationError")
+				require.Nil(t, probes)
+				return
+			}
+
+			require.NoError(t, err)
+			require.Len(t, probes, tc.wantProbeCount)
+		})
+	}
+}
+
+// Test_buildProgressionProbes_CELCostLimit asserts that the probes built by the applier
+// enforce a runtime CEL cost limit at celProbeCostLimit (100,000). The two rules are
+// nested .all() comprehensions over a 10-element list literal. The probe that evaluates
+// to StatusTrue iterates over this list at a depth of 3, for approximately 10^3 operations.
+// The StatusUnkown test case uses a probe with depth 4, or 10^4. Costs are deterministic
+// for the pinned cel-go version; widen the gap if it drifts.
+func Test_buildProgressionProbes_CELCostLimit(t *testing.T) {
+	const l10 = "[0,1,2,3,4,5,6,7,8,9]"
+
+	// A ConfigMap matches the GroupKind selector below, and no status.observedGeneration
+	// is set, so the ObservedGenerationProbe passes through to the CEL assertion.
+	configMap := &unstructured.Unstructured{Object: map[string]any{
+		"apiVersion": "v1",
+		"kind":       "ConfigMap",
+		"metadata":   map[string]any{"name": "foo"},
+	}}
+
+	for _, tc := range []struct {
+		name       string
+		rule       string
+		wantStatus probing.Status
+	}{
+		{
+			name:       "a probe below the cost limit evaluates normally",
+			rule:       l10 + ".all(a, " + l10 + ".all(b, " + l10 + ".all(c, a+b+c >= 0)))",
+			wantStatus: probing.StatusTrue,
+		},
+		{
+			name:       "a probe over the cost limit is rejected as Unknown",
+			rule:       l10 + ".all(a, " + l10 + ".all(b, " + l10 + ".all(c, " + l10 + ".all(d, a+b+c+d >= 0))))",
+			wantStatus: probing.StatusUnknown,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probes, err := buildProgressionProbes([]ocv1.ProgressionProbe{{
+				Selector: ocv1.ObjectSelector{
+					Type:      ocv1.SelectorTypeGroupKind,
+					GroupKind: metav1.GroupKind{Kind: "ConfigMap"},
+				},
+				Assertions: []ocv1.Assertion{{
+					Type: ocv1.ProbeTypeCEL,
+					CEL:  ocv1.ProbeCELSpec{Rule: tc.rule, Message: "probe failed"},
+				}},
+			}})
+			require.NoError(t, err)
+
+			result := probes.Probe(configMap)
+			require.Equal(t, tc.wantStatus, result.Status)
+			if tc.wantStatus == probing.StatusUnknown {
+				require.Contains(t, strings.Join(result.Messages, " "), "cost limit exceeded")
+			}
+		})
+	}
 }

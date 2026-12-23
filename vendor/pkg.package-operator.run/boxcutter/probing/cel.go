@@ -22,11 +22,26 @@ var _ Prober = (*CELProbe)(nil)
 // ErrCELInvalidEvaluationType is raised when a CEL expression does not evaluate to a boolean.
 var ErrCELInvalidEvaluationType = errors.New("cel expression must evaluate to a bool")
 
+type CELProbeOption func(*celProbeConfig)
+
+type celProbeConfig struct {
+	costLimit uint64
+}
+
+func WithCostLimit(cost uint64) CELProbeOption {
+	return func(c *celProbeConfig) { c.costLimit = cost }
+}
+
 // NewCELProbe creates a new CEL (Common Expression Language) Probe.
 // A CEL probe runs a CEL expression against the target object that needs to evaluate to a bool.
-func NewCELProbe(rule, message string) (
+func NewCELProbe(rule, message string, opts ...CELProbeOption) (
 	*CELProbe, error,
 ) {
+	var cfg celProbeConfig
+	for _, o := range opts {
+		o(&cfg)
+	}
+
 	env, err := cel.NewEnv(
 		cel.Variable("self", cel.DynType),
 		cel.HomogeneousAggregateLiterals(),
@@ -51,7 +66,14 @@ func NewCELProbe(rule, message string) (
 		return nil, ErrCELInvalidEvaluationType
 	}
 
-	prgm, err := env.Program(ast)
+	progOpts := []cel.ProgramOption{}
+	if cfg.costLimit > 0 {
+		progOpts = append(progOpts,
+			cel.CostLimit(cfg.costLimit),
+		)
+	}
+
+	prgm, err := env.Program(ast, progOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("CEL program failed: %w", err)
 	}
