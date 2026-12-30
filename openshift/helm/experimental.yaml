@@ -21,5 +21,6 @@ options:
     features:
       enabled:
         - APIV1MetasHandler
+      disabled: []
 # This can be one of: standard or experimental
   featureSet: experimental
